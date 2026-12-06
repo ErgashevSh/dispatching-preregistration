@@ -1,0 +1,104 @@
+{
+  "title": "Confirmatory test of the real-time prediction-aware dispatching rule J-RF-rt-online",
+  "background": "J-RF-rt was designed after seeing the data of an earlier testbed run (8 seeds, 8-s trials), in which it had a p95 about 6.6% shorter than WLC (not significant, p=0.17). That estimate is probably optimistic because the rule was chosen after seeing it. The earlier effect was larger at load 0.5 (about 9.5%) than at 0.7 (about 3.7%); both loads are therefore included, so that the load is not chosen to favour the rule.",
+  "confirmatory_hypothesis": {
+    "H1": "On FIFO servers with heavy-tailed request sizes, the 95th-percentile response time of J-RF-rt-online is lower than that of WLC.",
+    "metric": "p95 of the response time of a trial; the response time is measured from the scheduled arrival, so the online prediction, queueing in the dispatcher and any client delay are included",
+    "unit_of_analysis": "seed. For every seed, log(p95_WLC / p95_J-RF-rt-online) is computed in each of the 4 cells (scenario cpu, mixed x load 0.5, 0.7) and the 4 values are averaged with equal weights (arithmetic mean of the logs = log of the geometric mean). A seed with a missing cell is excluded and listed. 24 seeds (7000-7023) are independent request streams.",
+    "test": "one-sided Wilcoxon signed-rank test over the 24 seed values, alpha = 0.05",
+    "effect_and_interval": "geometric-mean ratio exp(mean of seed log ratios); 95% percentile bootstrap interval over seeds, 10000 resamples, numpy default_rng(12345). The median ratio is reported as well.",
+    "confirmed_if": "p < 0.05 and the geometric-mean ratio >= 1.03 (a benefit below 3% is not counted as confirmation)",
+    "no_practical_benefit_if": "the upper limit of the 95% bootstrap interval is below 1.03",
+    "otherwise": "inconclusive, reported as such. Note: with 24 seeds the interval is wide, so 'inconclusive' is the most likely outcome if the true benefit is small; the 'no practical benefit' branch can be reached only if the true benefit is near zero or negative."
+  },
+  "power": "see power_calculation (simulated at the time of registration)",
+  "exploratory": "All other analyses are exploratory and labelled so in the article: LC, P2C, JIQ, PEWMA, J-const-rt (value of per-request prediction), J-RF-rt-lut (same forest compiled into a table; its decisions are identical, the inputs being a class and an integer size hint), each on the first 8 seeds, Holm-corrected over LC, P2C, JIQ, PEWMA; the PS control; mean response time; SLO shares (1.5x, 3x); stationarity (first vs second half of a trial).",
+  "primary_policy_choice": "J-RF-rt-online (forest evaluated per request, cost included) is the primary variant because it carries the full prediction cost; the lookup-table variant is exploratory.",
+  "exclusion_rules": "No trial is excluded from the primary analysis. A trial is flagged invalid if more than 1% of its requests failed, a server restarted, or the dispatch lag p99 exceeded 200 ms in a policy without online prediction. A sensitivity analysis excludes every seed that has an invalid trial in the primary pair; if it contradicts the primary result, both are reported. A trial interrupted by the program being stopped is repeated; a completed trial is never repeated.",
+  "dispatcher_load": "For every trial the dispatcher utilisation (arrival rate x mean prediction time) and the dispatch lag (client_lag_ms) are logged; utilisation above 0.5 is flagged. From the earlier run the arrival rate is at most about 50 requests/s, so with about 6 ms per online prediction the utilisation is about 0.3.",
+  "environment": "One laptop, no separate hosts: this is a stated limitation. Docker containers run in the WSL2 VM and are limited by cgroups; the dispatcher/client process is pinned to the last 2 logical CPUs, which does not isolate it from the VM; the CPU frequency, power plan, WSL configuration and the Docker CPU count are recorded; the run requires AC power.",
+  "deviations": "Any deviation from this plan is disclosed in the article. The program stops when a code file differs from the hashes below.",
+  "registered_at": "2026-12-06 13:54:34 +0500",
+  "power_calculation": {
+    "A: noise ~ 1/sqrt(trial length)": {
+      "seed_level_sd": 0.099,
+      "n_seeds": 24,
+      "power": {
+        "true benefit 0.0%": 0.03,
+        "true benefit 3.0%": 0.39,
+        "true benefit 5.0%": 0.75,
+        "true benefit 6.6%": 0.93,
+        "true benefit 10.0%": 1.0
+      },
+      "expected_95pct_CI_half_width_in_ratio": "+/-3.9%"
+    },
+    "B (pessimistic): noise ~ length^-0.25": {
+      "seed_level_sd": 0.137,
+      "n_seeds": 24,
+      "power": {
+        "true benefit 0.0%": 0.04,
+        "true benefit 3.0%": 0.27,
+        "true benefit 5.0%": 0.5,
+        "true benefit 6.6%": 0.72,
+        "true benefit 10.0%": 0.95
+      },
+      "expected_95pct_CI_half_width_in_ratio": "+/-5.5%"
+    }
+  },
+  "design": [
+    {
+      "regime": "FIFO/heavy",
+      "trial_seconds": 40,
+      "scenarios": [
+        "cpu",
+        "mixed"
+      ],
+      "levels": [
+        0.5,
+        0.7
+      ],
+      "seeds_per_policy": {
+        "WLC": "7000-7023 (24)",
+        "J-RF-rt-online": "7000-7023 (24)",
+        "LC": "7000-7007 (8)",
+        "P2C": "7000-7007 (8)",
+        "JIQ": "7000-7007 (8)",
+        "PEWMA": "7000-7007 (8)",
+        "J-const-rt": "7000-7007 (8)",
+        "J-RF-rt-lut": "7000-7007 (8)"
+      }
+    },
+    {
+      "regime": "PS/moderate",
+      "trial_seconds": 30,
+      "scenarios": [
+        "cpu"
+      ],
+      "levels": [
+        0.7
+      ],
+      "seeds_per_policy": {
+        "WLC": "7000-7007 (8)",
+        "J-RF-rt-online": "7000-7007 (8)"
+      }
+    }
+  ],
+  "primary_policy": "J-RF-rt-online",
+  "baseline": "WLC",
+  "min_benefit": 1.03,
+  "code_file_sha256": {
+    "dispatcher/analyze.py": "56d1b452cb4753e9f0978d5cdfb7593cb85243e49f3a633a824cd999f1596e98",
+    "dispatcher/metrics.py": "fed7851cb7bec146bde3129a23775cfd054c1459b7ce10243500d299c97fad4b",
+    "dispatcher/policies.py": "82b2a897075041b266d9dacea435a7a42a73151d16c30cd7e89847b949534dd3",
+    "dispatcher/predictor.py": "841368383cb3669c6f82500f5c1d72b669fb3dec89a57b50b93223808594a74e",
+    "dispatcher/run_confirm.py": "927d6b34de981a2e88b4321c1d80c5964b9741ac6cbb2b646b4e3e18b7d12d4a",
+    "dispatcher/run_experiment.py": "2dc26be799ae599becce6d6028f26e71650ba9e8d55cdf21d84d8bc9e4ded994",
+    "dispatcher/run_regimes.py": "40b411a98257477b0a38d2740143a956ff1be61780fa7b9de0bc14d79a74222c",
+    "dispatcher/workload.py": "ed4258d670fbf579dfbad2e769772e6fb0dae051ebefb6fc550af26cfe72f35d",
+    "server/app.py": "b68689be63096eb8b510bf95d3eb61ffdfd076b66287b38023354af113a541f9",
+    "server/Dockerfile": "8a86b75713b64e0039116407e2994c1499683795722ba4b4eb8eb99a20b2e8e5",
+    "server/requirements.txt": "829937fe194ade61156d3d869cb8af1bb69bc147bd82482b3fa46eec8d43c2a8",
+    "docker-compose.yml": "b274af2e2187b2499d5923d1132c02ca1b062c61d536768f4a5444a6aef1da7a"
+  },
+  "code_sha256": "0fc23dcbaeaae4ac31c966fcf837e57513cdbf3ac7ee2341dffcbdf3b14bdd7c"
+}
