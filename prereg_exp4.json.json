@@ -1,0 +1,199 @@
+{
+  "title": "Experiment 4: predicted-demand accounting versus weighted least connections with requests of heterogeneous resource intensity",
+  "background": "In simulation the look-ahead rule had fewer SLO violations than WLC, and the advantage vanished when per-request demands were made uniform. In testbed experiments 1-3 every request occupied one worker thread, requests differed in duration only, the predictor was inaccurate (sigma of the log error 0.5-0.8) and WLC was better; pre-registered experiment 3 was not confirmed. Experiment 4 tests the mechanism on real servers under the conditions that the simulation identified as necessary: heterogeneous resource intensity (working set of 1-150 MB, CV about 1.3, independent of duration), admission by capacity (memory), and an accurate predictor (sigma about 0.23).",
+  "confirmatory_hypothesis": {
+    "H1": "With the memhet workload, J-RF-rt-lut has a lower share of SLO violations than WLC with CPU weights AND than WLC with memory weights.",
+    "metric": "share of requests whose response time exceeds 1.5 x their unloaded response time (sla_pct); the response time is measured from the scheduled arrival",
+    "unit_of_analysis": "seed: for every seed the difference sla_pct(baseline) - sla_pct(J-RF-rt-lut) is averaged with equal weights over the two load levels (offered memory load 0.6 and 0.7); a seed with a missing cell is excluded and listed; 24 seeds (8000-8023)",
+    "test": "for each of the two baselines a one-sided Wilcoxon signed-rank test over the 24 seed values, alpha = 0.05; no multiplicity correction is needed because H1 is confirmed only if BOTH tests reject (intersection-union test)",
+    "effect_and_interval": "mean difference in percentage points with a 95% percentile bootstrap interval over seeds (10000 resamples, numpy default_rng(12345))",
+    "confirmed_if": "for both baselines: p < 0.05 and mean difference >= 2.0 percentage points",
+    "no_practical_benefit_if": "for at least one baseline the upper limit of the 95% interval is below 2.0 percentage points",
+    "otherwise": "inconclusive, reported as such"
+  },
+  "weights_and_tuning": "expert weights (0.35, 0.25, 0.15, 0.10, 0.15), unchanged from the simulation study; nothing is tuned on the testbed",
+  "load": "offered memory load: arrival rate = level x total usable memory / E[working set x unloaded response time]; the same rate for all policies; realised utilisation is reported",
+  "exploratory": "LC, P2C, J-const-rt (no per-request information), J-oracle-rt (true demand), J-RF (snapshot-based rule of the simulation) on the first 8 seeds; 95th-percentile and mean response time; share of requests slower than 3 x unloaded; per-level results; stationarity (first vs second half of a trial)",
+  "exclusion_rules": "No trial is excluded from the primary analysis. A trial is flagged invalid if more than 1% of its requests failed, a server restarted, or the dispatch lag p99 exceeded 200 ms. A sensitivity analysis excludes every seed with an invalid trial among the three primary policies. An interrupted trial is repeated; a completed trial is never repeated.",
+  "warm_up": "6 unrecorded trials are run before the first measured trial so that the host reaches a steady thermal state",
+  "pilot": "The workload and the load levels were chosen with pilot runs on a different machine (2-core cloud VM, CPU limits of the containers halved, seeds 8900-8902, 30-s trials). The pilot is summarised in pilot_summary and its seeds are not used here.",
+  "environment": "One laptop, no separate hosts (stated limitation). Docker containers in the WSL2 VM with cgroup limits; dispatcher/client pinned to the last 2 logical CPUs; AC power required; CPU frequency, power plan, WSL configuration recorded.",
+  "power": "Pilot (3 seeds, levels 0.6 and 0.7): difference in SLO violations +5.3 pp against WLC and +4.6 pp against WLC-mem; standard deviation of a cell difference 1.6 and 2.7 pp. Simulated probability of meeting the confirmation rule for ONE baseline with 24 seeds (normal seed effects): 0.75 if the true difference is 2.5 pp with a cell SD of 5 pp; 0.87-0.96 if it is 3 pp with a cell SD of 4-6 pp; 0.99 if it is 4 pp with a cell SD of 6 pp. The pilot machine differs from the experiment machine, so these figures are indicative only.",
+  "deviations": "Any deviation is disclosed in the article. The program stops when a code file differs from the registered hashes.",
+  "registered_at": "2026-12-08 11:33:28 +0500",
+  "pilot_summary": {
+    "machine": "2-core cloud VM, Docker, container CPU limits halved (0.25/0.25/0.5/0.5 cores); memory limits as in the experiment",
+    "runs": [
+      {
+        "name": "pilot 1",
+        "workload": "hold time median 900 ms",
+        "note": "CPU utilisation reached 0.6-0.7 on the halved CPU limits, so CPU and not memory limited the servers; the hold time was therefore raised to a median of 2000 ms. Log: pilot1_hold900.log"
+      },
+      {
+        "name": "pilot 2",
+        "workload": "final workload",
+        "levels": [
+          0.4,
+          0.5,
+          0.6
+        ],
+        "seeds": [
+          8900,
+          8901
+        ],
+        "trial_s": 30,
+        "sla_pct_mean": {
+          "0.4": {
+            "J-RF-rt-lut": 0.0,
+            "WLC": 2.45,
+            "WLC-mem": 0.33,
+            "P2C": 2.67
+          },
+          "0.5": {
+            "J-RF-rt-lut": 0.0,
+            "WLC": 4.29,
+            "WLC-mem": 0.54,
+            "P2C": 3.21
+          },
+          "0.6": {
+            "J-RF-rt-lut": 0.59,
+            "WLC": 5.94,
+            "WLC-mem": 3.42,
+            "P2C": 6.61
+          }
+        },
+        "note": "below 0.6 almost no request waits under the memory-aware rules, so the levels were raised. Log: pilot2_hold2000.log"
+      },
+      {
+        "name": "pilot 3",
+        "workload": "final workload",
+        "levels": [
+          0.6,
+          0.7,
+          0.8
+        ],
+        "seeds": [
+          8900,
+          8901,
+          8902
+        ],
+        "trial_s": 30,
+        "sla_pct_by_seed": {
+          "0.6": {
+            "J-RF-rt-lut": [
+              0.3,
+              0.75,
+              0.3
+            ],
+            "WLC": [
+              5.67,
+              4.63,
+              6.72
+            ],
+            "WLC-mem": [
+              4.18,
+              2.39,
+              2.99
+            ]
+          },
+          "0.7": {
+            "J-RF-rt-lut": [
+              4.6,
+              1.53,
+              1.28
+            ],
+            "WLC": [
+              7.54,
+              8.7,
+              7.54
+            ],
+            "WLC-mem": [
+              13.04,
+              9.08,
+              4.73
+            ]
+          },
+          "0.8": {
+            "J-RF-rt-lut": [
+              11.42,
+              3.36,
+              6.27
+            ],
+            "WLC": [
+              10.19,
+              7.17,
+              8.17
+            ],
+            "WLC-mem": [
+              29.56,
+              14.89,
+              20.49
+            ]
+          }
+        },
+        "note": "at 0.8 the trials of WLC ran 60 % longer than scheduled (overload), which makes the level unsuitable for a comparison; levels 0.6 and 0.7 were registered. Log: pilot3_hold2000_hi.log"
+      }
+    ]
+  },
+  "design": {
+    "scenario": "memhet",
+    "workload": {
+      "mem": [
+        2.4849066497880004,
+        1.3,
+        1.0,
+        150.0
+      ],
+      "hold": [
+        7.600902459542082,
+        0.35,
+        300.0,
+        8000.0
+      ],
+      "cpu": [
+        1.0986122886681098,
+        0.3,
+        1.0,
+        20.0
+      ],
+      "hint_noise": 0.25,
+      "hint_max": 40
+    },
+    "levels": [
+      0.6,
+      0.7
+    ],
+    "trial_seconds": 45,
+    "warmup_trials": 6,
+    "seeds_per_policy": {
+      "WLC": "8000-8023 (24)",
+      "WLC-mem": "8000-8023 (24)",
+      "J-RF-rt-lut": "8000-8023 (24)",
+      "LC": "8000-8007 (8)",
+      "P2C": "8000-8007 (8)",
+      "J-const-rt": "8000-8007 (8)",
+      "J-oracle-rt": "8000-8007 (8)",
+      "J-RF": "8000-8007 (8)"
+    },
+    "primary": "J-RF-rt-lut",
+    "baselines": [
+      "WLC",
+      "WLC-mem"
+    ],
+    "min_difference_pp": 2.0
+  },
+  "code_file_sha256": {
+    "dispatcher/run_memhet.py": "9273b4b0baf74cb94d2658f00735b0861c1b79d8462e50012cfbb46a8eaaecbc",
+    "dispatcher/run_experiment.py": "66b16120641d8f836d61c537d8456921d8f82539413bf169634cfdac1e634282",
+    "dispatcher/run_confirm.py": "927d6b34de981a2e88b4321c1d80c5964b9741ac6cbb2b646b4e3e18b7d12d4a",
+    "dispatcher/policies.py": "192fd81e196bf29432defb34f4f07a8ec9356c5785e74f473121b20574b1bfd2",
+    "dispatcher/predictor.py": "66edeec49997efce780cfb001df38aeb1a47e46d678aba8d75fb8b5eb9004f98",
+    "dispatcher/workload.py": "af6246530f4d5653a3dadc9077544ab95753b00add0ca4de8e523175aae37419",
+    "dispatcher/metrics.py": "fed7851cb7bec146bde3129a23775cfd054c1459b7ce10243500d299c97fad4b",
+    "server/app.py": "b68689be63096eb8b510bf95d3eb61ffdfd076b66287b38023354af113a541f9",
+    "server/Dockerfile": "8a86b75713b64e0039116407e2994c1499683795722ba4b4eb8eb99a20b2e8e5",
+    "server/requirements.txt": "829937fe194ade61156d3d869cb8af1bb69bc147bd82482b3fa46eec8d43c2a8",
+    "docker-compose.yml": "ccae24dd1774a96adac5f1819b60355f99246f3ad8e278a442d4c9f4b3c1290d"
+  },
+  "code_sha256": "33660d9f7ca27cb5b27a71167b32a41b4f4d79523b3d758df8e251e72b3d6c9f"
+}
